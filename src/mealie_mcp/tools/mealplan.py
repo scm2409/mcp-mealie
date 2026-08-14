@@ -44,7 +44,7 @@ def _check_entry_type(entry_type: str) -> str:
     return entry_type
 
 
-def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
+def register(mcp: FastMCP, get_client: GetClient, read_only: bool, restricted: bool) -> None:
     @mcp.tool
     async def get_meal_plan(start_date: str, end_date: str) -> dict:
         """Get planned meals between two ISO dates, inclusive."""

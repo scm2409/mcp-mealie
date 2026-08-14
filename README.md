@@ -8,6 +8,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-github.io-blue)](https://mgummich.github.io/mcp-mealie/)
 
+> [!IMPORTANT]
+> This is a fork of [mgummich/mcp-mealie](https://github.com/mgummich/mcp-mealie).
+> See [FORK_CHANGES.md](FORK_CHANGES.md) for what this fork adds or changes
+> compared to upstream.
+
 Twenty-five curated tools over recipes, meal plans, cookbooks, and library
 cleanup, with responses trimmed hard enough that a recipe costs a few hundred
 tokens instead of a few thousand — and sent once, not in the two copies MCP
@@ -98,6 +103,7 @@ Released versions are listed in the
 | `MEALIE_URL` | ✅ | — | Base URL of your Mealie instance |
 | `MEALIE_API_TOKEN` | ✅ | — | Long-lived API token |
 | `MEALIE_READ_ONLY` | — | `false` | Hide every write tool |
+| `MEALIE_RESTRICTED_MODE` | — | `false` | Curated safe write subset: new recipes and append-only notes, plus full meal plans; blocks editing/deleting existing recipes, cookbook writes, and taxonomy writes |
 | `MEALIE_VERIFY_SSL` | — | `true` | Set false for self-signed certs (homelab only) |
 | `MEALIE_LOG_LEVEL` | — | `INFO` | Log verbosity, to stderr |
 
@@ -117,13 +123,18 @@ take precedence over the file.
 
 | Category | Tools |
 | --- | --- |
-| 🥘 **Recipes** | `search_recipes` · `get_recipe` · `suggest_recipes` · `create_recipe` · `update_recipe` · `set_recipe_image` · `upload_recipe_image` · `bulk_tag_recipes` · `delete_recipe` · `import_recipe_from_url` |
+| 🥘 **Recipes** | `search_recipes` · `get_recipe` · `suggest_recipes` · `create_recipe` · `add_recipe_note` · `update_recipe` · `set_recipe_image` · `upload_recipe_image` · `bulk_tag_recipes` · `delete_recipe` · `import_recipe_from_url` |
 | 📅 **Meal plans** | `get_meal_plan` · `get_todays_meals` · `add_meal_plan_entry` · `delete_meal_plan_entry` · `random_meal_plan` |
 | 📚 **Cookbooks** | `list_cookbooks` · `get_cookbook_recipes` · `create_cookbook` · `update_cookbook` · `delete_cookbook` |
 | 📊 **Library reports** | `library_stats` · `find_duplicate_recipes` · `check_recipe_links` |
 | 🔧 **Other** | `parse_ingredients` · `manage_taxonomy` |
 
-With `MEALIE_READ_ONLY=true`, twelve read tools remain.
+With `MEALIE_READ_ONLY=true`, twelve read tools remain. With
+`MEALIE_RESTRICTED_MODE=true`, those plus a curated safe write subset stay:
+new recipes (`create_recipe`, `import_recipe_from_url`), append-only notes
+(`add_recipe_note`), and the full meal-plan tools — but nothing that edits or
+deletes an existing recipe, cookbook, or taxonomy row. See
+[`docs/HOWTO.md`](docs/HOWTO.md) for when to use it.
 
 Once connected, ask in plain language — the agent picks the tools:
 
@@ -180,6 +191,10 @@ Once connected, ask in plain language — the agent picks the tools:
 ### 🛡️ Safety
 
 - `MEALIE_READ_ONLY=true` prevents write tools from being registered at all.
+- `MEALIE_RESTRICTED_MODE=true` gives an agent write access it cannot use to
+  harm the existing collection: it may create recipes, append notes, and edit
+  meal plans, but the tools that edit, retag, re-image, or delete an existing
+  recipe — and every cookbook and taxonomy write — are never registered.
 - `delete_recipe` requires the slug twice: `delete_recipe(slug, confirm_slug)`.
 - Write requests are never retried — Mealie has no idempotency key, and a
   retried create would duplicate the recipe.

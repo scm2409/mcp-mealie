@@ -38,6 +38,13 @@ class Config:
         url: Base URL of the Mealie instance, no trailing slash.
         token: Long-lived Mealie API token.
         read_only: When True, write tools are not registered at all.
+        restricted_mode: When True (and read_only is False), only a curated
+            safe write subset is registered: new recipes (including via URL
+            import), append-only recipe notes, and full meal-plan read/write.
+            Existing recipes cannot be edited, deleted, retagged, or have
+            their image changed; cookbook writes and non-list taxonomy
+            actions are refused. Ignored when read_only is True — nothing is
+            writable there regardless.
         verify_ssl: Verify TLS certificates; disable for self-signed certs.
         log_level: Python logging level name, e.g. "INFO" or "DEBUG".
     """
@@ -45,6 +52,7 @@ class Config:
     url: str
     token: str
     read_only: bool = False
+    restricted_mode: bool = False
     verify_ssl: bool = True
     log_level: str = "INFO"
 
@@ -82,6 +90,7 @@ class Config:
             url=url,
             token=token,
             read_only=_parse_bool("MEALIE_READ_ONLY", False),
+            restricted_mode=_parse_bool("MEALIE_RESTRICTED_MODE", False),
             verify_ssl=_parse_bool("MEALIE_VERIFY_SSL", True),
             log_level=(os.environ.get("MEALIE_LOG_LEVEL") or "INFO").strip().upper(),
         )

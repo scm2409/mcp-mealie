@@ -54,7 +54,7 @@ def normalize_name(name: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (name or "").casefold()).strip()
 
 
-def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
+def register(mcp: FastMCP, get_client: GetClient, read_only: bool, restricted: bool) -> None:
     @mcp.tool
     async def library_stats(
         resource: str,

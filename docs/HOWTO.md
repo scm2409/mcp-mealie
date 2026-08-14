@@ -90,6 +90,17 @@ is not there by default.
 Remove `MEALIE_READ_ONLY` and restart the client. Useful first jobs, roughly
 in order of how much they repay the effort:
 
+> [!TIP]
+> **A middle ground: restricted mode.** If you want to give an agent write
+> access but not enough to damage the collection you already have, set
+> `MEALIE_RESTRICTED_MODE=true` instead of removing the read-only flag. It
+> keeps the read tools, adds recipe *creation* (`create_recipe`,
+> `import_recipe_from_url`), append-only notes (`add_recipe_note`), and the
+> full meal-plan tools — and registers nothing that could edit, retag,
+> re-image, or delete an existing recipe, nor any cookbook or taxonomy write.
+> The blocked tools are absent from the list entirely, not merely refused at
+> call time. `MEALIE_READ_ONLY` wins if both are set.
+
 **Import and file a recipe.** `import_recipe_from_url` scrapes it;
 `update_recipe` files it. Tags, categories and tools **merge** with what is
 already there and names that do not exist yet are created — the response says

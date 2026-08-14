@@ -167,7 +167,7 @@ async def _taxonomy_payload(
     return objects, created
 
 
-def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
+def register(mcp: FastMCP, get_client: GetClient, read_only: bool, restricted: bool) -> None:
     @mcp.tool
     async def search_recipes(
         query: str | None = None,
@@ -360,6 +360,58 @@ def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
 
         result = await _fetch_recipe(client, slug)
         return _with_created(result, created_tags, created_categories)
+
+    @mcp.tool
+    async def add_recipe_note(slug: str, text: str, title: str | None = None) -> dict:
+        """Append one note to a recipe without touching or removing any existing note.
+
+        Existing notes are left exactly as they are; this only adds one at
+        the end. To edit or delete an existing note, use update_recipe with
+        the whole notes list — Mealie replaces the notes list wholesale, so
+        that is the only way to change one that already exists.
+        """
+        if not text:
+            raise ToolError("text must not be empty")
+        client = get_client()
+        current = await client.request(
+            "GET", f"/api/recipes/{slug}", not_found=f"recipe {slug!r} not found"
+        )
+        combined = _notes_payload(
+            [*(current.get("notes") or []), {"title": title or "", "text": text}]
+        )
+        await client.request(
+            "PATCH",
+            f"/api/recipes/{slug}",
+            json={"notes": combined},
+            not_found=f"recipe {slug!r} not found",
+        )
+        return {"slug": slug, "notes": combined}
+
+    @mcp.tool
+    async def import_recipe_from_url(
+        url: str, include_tags: bool = True, include_categories: bool = True
+    ) -> dict:
+        """Scrape a recipe from a URL into Mealie and return what was imported.
+
+        Sites that render their recipe in the browser (Next.js and friends)
+        leave the scraper with nothing; the import still succeeds but the
+        recipe comes back empty, which the result flags.
+        """
+        client = get_client()
+        imported = await client.request(
+            "POST",
+            "/api/recipes/create/url",
+            json={
+                "url": url,
+                "includeTags": include_tags,
+                "includeCategories": include_categories,
+            },
+        )
+        slug = _created_slug(imported, "imported")
+        return _flag_failed_scrape(await _fetch_recipe(client, slug))
+
+    if restricted:
+        return
 
     @mcp.tool
     async def update_recipe(
@@ -578,29 +630,6 @@ def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
             }
         client.forget_recipe(slug)
         return {"deleted": slug}
-
-    @mcp.tool
-    async def import_recipe_from_url(
-        url: str, include_tags: bool = True, include_categories: bool = True
-    ) -> dict:
-        """Scrape a recipe from a URL into Mealie and return what was imported.
-
-        Sites that render their recipe in the browser (Next.js and friends)
-        leave the scraper with nothing; the import still succeeds but the
-        recipe comes back empty, which the result flags.
-        """
-        client = get_client()
-        imported = await client.request(
-            "POST",
-            "/api/recipes/create/url",
-            json={
-                "url": url,
-                "includeTags": include_tags,
-                "includeCategories": include_categories,
-            },
-        )
-        slug = _created_slug(imported, "imported")
-        return _flag_failed_scrape(await _fetch_recipe(client, slug))
 
 
 def _flag_failed_scrape(result: dict) -> dict:

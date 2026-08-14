@@ -81,7 +81,7 @@ async def resolve_filter(
     return query_filter
 
 
-def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
+def register(mcp: FastMCP, get_client: GetClient, read_only: bool, restricted: bool) -> None:
     @mcp.tool
     async def list_cookbooks() -> dict:
         """List cookbooks with their names, ids, and filters."""
@@ -103,7 +103,7 @@ def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
         )
         return shape.paginated(result, shape.recipe_summary, page_number=page)
 
-    if read_only:
+    if read_only or restricted:
         return
 
     @mcp.tool

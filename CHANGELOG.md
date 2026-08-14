@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `MEALIE_RESTRICTED_MODE` — a third write posture between fully writable and
+  `MEALIE_READ_ONLY`. It exposes a curated safe subset for agents trusted with
+  some write access but not with the existing collection: creating recipes
+  (`create_recipe`, `import_recipe_from_url`), appending notes
+  (`add_recipe_note`), and the full meal-plan tools. Everything that edits,
+  retags, re-images, or deletes an existing recipe, plus every cookbook and
+  non-`list` taxonomy action, is not registered at all. `MEALIE_READ_ONLY`
+  takes precedence when both are set.
+- `add_recipe_note(slug, text, title=None)` appends one note to a recipe
+  without touching or removing any existing note. Unlike `update_recipe`,
+  which replaces the whole notes list, this reads the current notes and adds
+  one — so a caller need not fetch and resend the rest. Available in normal
+  and restricted mode.
+
 ## [0.3.1] - 2026-08-12
 
 ### Fixed

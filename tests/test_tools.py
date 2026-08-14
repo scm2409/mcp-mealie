@@ -33,6 +33,7 @@ READ_TOOLS = {
 }
 WRITE_TOOLS = {
     "create_recipe",
+    "add_recipe_note",
     "update_recipe",
     "set_recipe_image",
     "upload_recipe_image",
@@ -45,6 +46,17 @@ WRITE_TOOLS = {
     "create_cookbook",
     "update_cookbook",
     "delete_cookbook",
+}
+#: The write tools that survive restricted mode: new recipes and append-only
+#: notes, plus the full meal-plan surface. Everything that could edit or
+#: delete an existing recipe, cookbook, or taxonomy row is gone.
+RESTRICTED_WRITE_TOOLS = {
+    "create_recipe",
+    "add_recipe_note",
+    "import_recipe_from_url",
+    "add_meal_plan_entry",
+    "delete_meal_plan_entry",
+    "random_meal_plan",
 }
 
 
@@ -66,6 +78,13 @@ async def test_read_only_mode_hides_writes():
 
     assert names == READ_TOOLS
     assert not names & WRITE_TOOLS
+
+
+async def test_restricted_mode_exposes_a_curated_write_subset():
+    names = await tool_names(config(restricted_mode=True))
+
+    assert names == READ_TOOLS | RESTRICTED_WRITE_TOOLS
+    assert not names & (WRITE_TOOLS - RESTRICTED_WRITE_TOOLS)
 
 
 async def test_every_tool_has_a_description():
@@ -95,6 +114,73 @@ async def test_taxonomy_writes_are_refused_in_read_only_mode():
             await client.call_tool(
                 "manage_taxonomy", {"resource": "tags", "action": "create", "name": "Nope"}
             )
+
+
+async def test_taxonomy_writes_are_refused_in_restricted_mode():
+    async with Client(build_server(config(restricted_mode=True))) as client:
+        with pytest.raises(ToolError, match="restricted mode"):
+            await client.call_tool(
+                "manage_taxonomy", {"resource": "tags", "action": "create", "name": "Nope"}
+            )
+
+
+async def test_restricted_taxonomy_description_does_not_advertise_writes():
+    async with Client(build_server(config(restricted_mode=True))) as client:
+        tool = next(t for t in await client.list_tools() if t.name == "manage_taxonomy")
+
+    assert "restricted" in tool.description
+    for how_to_write in ("needs name", "needs item_id", "data may carry", "items batches"):
+        assert how_to_write not in tool.description
+
+
+@respx.mock
+async def test_add_recipe_note_appends_without_touching_other_fields():
+    respx.get(f"{BASE}/api/recipes/roast").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "id": "r1",
+                "slug": "roast",
+                "name": "Roast",
+                "rating": 4,
+                "notes": [{"title": "Prep", "text": "Salt the night before."}],
+            },
+        )
+    )
+    patch = respx.patch(f"{BASE}/api/recipes/roast").mock(return_value=httpx.Response(200, json={}))
+
+    async with Client(build_server(config())) as client:
+        result = data(
+            await client.call_tool(
+                "add_recipe_note",
+                {"slug": "roast", "text": "Rest 10 min.", "title": "Serving"},
+            )
+        )
+
+    # Only the notes list crosses the wire — name, rating, ingredients untouched.
+    assert patch.calls.last.request.read() == (
+        b'{"notes":[{"title":"Prep","text":"Salt the night before."},'
+        b'{"title":"Serving","text":"Rest 10 min."}]}'
+    )
+    assert result["notes"] == [
+        {"title": "Prep", "text": "Salt the night before."},
+        {"title": "Serving", "text": "Rest 10 min."},
+    ]
+
+
+@respx.mock
+async def test_meal_plan_writes_stay_open_in_restricted_mode():
+    entry = {"id": "e1", "date": "2026-08-20", "entryType": "dinner", "title": "Stew"}
+    respx.post(f"{BASE}/api/households/mealplans").mock(
+        return_value=httpx.Response(200, json=entry)
+    )
+
+    async with Client(build_server(config(restricted_mode=True))) as client:
+        result = data(
+            await client.call_tool("add_meal_plan_entry", {"date": "2026-08-20", "title": "Stew"})
+        )
+
+    assert result["date"] == "2026-08-20"
 
 
 async def test_meal_plan_rejects_a_non_iso_date():

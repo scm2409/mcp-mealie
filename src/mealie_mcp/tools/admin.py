@@ -38,6 +38,19 @@ action: list only — this server is running read-only, so create, update,
 search narrows the list; page walks it.
 """
 
+#: What manage_taxonomy says under restricted mode. Taxonomy writes are
+#: refused there, but recipes, recipe notes, and meal plans stay writable, so
+#: the wording differs from the read-only one.
+RESTRICTED_DOC = """List Mealie's organizing entities.
+
+resource: foods, units, labels, tags, categories, or tools
+action: list only — this server is running in restricted mode, so create,
+  update, merge, and delete are refused here (recipes, recipe notes, and
+  meal plans are still writable). Listing returns 50 per page, with the
+  total and the page to ask for next.
+search narrows the list; page walks it.
+"""
+
 
 async def _apply(
     client: MealieClient,
@@ -131,7 +144,7 @@ async def _apply(
     return {"deleted": item_id}
 
 
-def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
+def register(mcp: FastMCP, get_client: GetClient, read_only: bool, restricted: bool) -> None:
     @mcp.tool
     async def parse_ingredients(lines: list[str]) -> dict:
         """Parse free-text ingredient lines into quantity, unit, and food.
@@ -144,11 +157,13 @@ def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
         )
         return {"items": [shape.parsed_ingredient(r) for r in results or []]}
 
-    allowed_actions = ("list",) if read_only else ACTIONS
+    list_only = read_only or restricted
+    allowed_actions = ("list",) if list_only else ACTIONS
+    description = READ_ONLY_DOC if read_only else RESTRICTED_DOC if restricted else None
 
-    # In read-only mode every write action is refused, so describing them
-    # only buys a round trip that ends in "server is in read-only mode".
-    @mcp.tool(description=READ_ONLY_DOC if read_only else None)
+    # When writes are refused, describing them only buys a round trip that
+    # ends in "server is in <mode>".
+    @mcp.tool(description=description)
     async def manage_taxonomy(
         resource: str,
         action: str = "list",
@@ -198,7 +213,8 @@ def register(mcp: FastMCP, get_client: GetClient, read_only: bool) -> None:
             raise ToolError(f"resource must be one of {', '.join(RESOURCES)} (got {resource!r})")
         if action not in allowed_actions:
             if action in ACTIONS:
-                raise ToolError("server is in read-only mode")
+                mode = "read-only mode" if read_only else "restricted mode"
+                raise ToolError(f"server is in {mode} — only 'list' is allowed")
             raise ToolError(f"action must be one of {', '.join(allowed_actions)}")
 
         client = get_client()

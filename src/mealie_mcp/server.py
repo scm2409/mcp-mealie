@@ -113,8 +113,8 @@ def build_server(config: Config) -> FastMCP:
     """Assemble the FastMCP server: lifespan-managed client, tools registered.
 
     Args:
-        config: Validated configuration; read_only controls whether write
-            tools are registered at all.
+        config: Validated configuration; read_only and restricted_mode
+            control which write tools are registered at all.
 
     Returns:
         The server, ready for .run() or an in-process fastmcp.Client.
@@ -134,7 +134,7 @@ def build_server(config: Config) -> FastMCP:
     mcp = FastMCP(name="mealie", lifespan=lifespan)
     mcp.add_middleware(SendResultsOnce())
     for module in (recipes, mealplan, cookbooks, library, admin):
-        module.register(mcp, get_client, config.read_only)
+        module.register(mcp, get_client, config.read_only, config.restricted_mode)
     return mcp
 
 
@@ -174,6 +174,11 @@ async def _verify(config: Config) -> None:
         log.info("connected to Mealie %s as %s", version, username)
         if config.read_only:
             log.info("read-only mode: write tools are not registered")
+        elif config.restricted_mode:
+            log.info(
+                "restricted mode: only new recipes, recipe notes, and "
+                "meal-plan writes are registered"
+            )
     finally:
         await client.aclose()
 
